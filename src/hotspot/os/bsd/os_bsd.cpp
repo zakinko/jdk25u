@@ -1174,6 +1174,17 @@ bool os::dll_address_to_library_name(address addr, char* buf,
 // in case of error it checks if .dll/.so was built for the
 // same architecture as Hotspot is running on
 
+#ifdef __NetBSD__
+// NetBSD 10's ld.elf_so lets go of its lock around every init and fini
+// call, and _rtld_call_fini_functions() says of its own loop "XXX This can
+// race against a concurrent dlclose()".  java/foreign/LibraryLookupTest's
+// testLoadLibraryShared, which loads and unloads one library from several
+// threads, dies of SIGSEGV with no hs_err; that this race is the cause is
+// inferred, not seen.  Keep the VM's own dlopen and dlclose calls from
+// overlapping.
+static pthread_mutex_t bsd_dl_lock = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
 void *os::Bsd::dlopen_helper(const char *filename, char *ebuf, int ebuflen) {
 #ifndef IA32
   bool ieee_handling = IEEE_subnormal_handling_OK();
@@ -1211,7 +1222,13 @@ void *os::Bsd::dlopen_helper(const char *filename, char *ebuf, int ebuflen) {
 
   void* result;
   JFR_ONLY(NativeLibraryLoadEvent load_event(filename, &result);)
+#ifdef __NetBSD__
+  pthread_mutex_lock(&bsd_dl_lock);
+#endif
   result = ::dlopen(filename, RTLD_LAZY);
+#ifdef __NetBSD__
+  pthread_mutex_unlock(&bsd_dl_lock);
+#endif
   if (result == nullptr) {
     const char* error_report = ::dlerror();
     if (error_report == nullptr) {
@@ -3079,7 +3096,13 @@ bool os::pd_dll_unload(void* libhandle, char* ebuf, int ebuflen) {
     ebuf[ebuflen - 1] = '\0';
   }
 
+#ifdef __NetBSD__
+  pthread_mutex_lock(&bsd_dl_lock);
+#endif
   bool res = (0 == ::dlclose(libhandle));
+#ifdef __NetBSD__
+  pthread_mutex_unlock(&bsd_dl_lock);
+#endif
   if (!res) {
     // error analysis when dlopen fails
     const char* error_report = ::dlerror();
