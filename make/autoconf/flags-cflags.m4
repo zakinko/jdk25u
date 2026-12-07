@@ -65,6 +65,13 @@ AC_DEFUN([FLAGS_SETUP_SHARED_LIBS],
       SET_EXECUTABLE_ORIGIN='-Wl,-rpath,\$$ORIGIN[$]1'
       if test "x$OPENJDK_TARGET_OS" = xlinux; then
         SET_EXECUTABLE_ORIGIN="$SET_EXECUTABLE_ORIGIN -Wl,--disable-new-dtags"
+      elif test "x$OPENJDK_TARGET_OS" = xbsd; then
+        # DragonFly's ld.so expands $ORIGIN in an executable's rpath only when
+        # DF_ORIGIN is set, which is what -z origin sets and which the shared
+        # libraries below are already given.  Without it bin/java cannot find
+        # libjli.so beside itself:
+        #   Shared object "libjli.so" not found, required by "java"
+        SET_EXECUTABLE_ORIGIN="-Wl,-z,origin $SET_EXECUTABLE_ORIGIN"
       fi
       SET_SHARED_LIBRARY_NAME='-Wl,-soname=[$]1'
 
@@ -72,6 +79,8 @@ AC_DEFUN([FLAGS_SETUP_SHARED_LIBS],
       if test "x$OPENJDK_TARGET_CPU" = "xarm"; then
         # '-Wl,-z,origin' isn't used on arm.
         SET_SHARED_LIBRARY_ORIGIN='-Wl,-rpath,\$$$$ORIGIN[$]1'
+      elif test "x$OPENJDK_TARGET_OS" = xbsd; then
+        SET_SHARED_LIBRARY_ORIGIN="$SET_EXECUTABLE_ORIGIN"
       else
         SET_SHARED_LIBRARY_ORIGIN="-Wl,-z,origin $SET_EXECUTABLE_ORIGIN"
       fi
