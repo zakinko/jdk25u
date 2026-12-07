@@ -161,6 +161,8 @@ jobs:
           --with-sysroot=$PWD/sysroot
           --with-toolchain-type=clang
           --with-freetype=bundled
+          ${{ matrix.target-os == 'freebsd' && '--with-alsa=$PWD/sysroot/usr/local' || '' }}
+          ${{ matrix.target-os == 'netbsd' && '--with-alsa=$PWD/sysroot/usr/pkg' || '' }}
           --enable-headless-only
           --disable-dtrace
           --disable-precompiled-headers

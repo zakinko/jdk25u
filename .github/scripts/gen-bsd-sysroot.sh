@@ -136,6 +136,20 @@ case "$os" in
         sudo tar xf libffi.tgz -C "$sysroot/usr/pkg" include lib
         ;;
     esac
+    # java.desktop links libjsound against ALSA on NetBSD, and alsa-lib is a
+    # package there as well.
+    pkgs=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$pkgarch/$netbsd_release/All
+    alsa=$(curl -fsSL --retry 3 --max-time 300 "$pkgs/" |
+        grep -oE 'href="alsa-lib-[0-9][^"]*[.]tgz"' |
+        sed 's/^href="//; s/"$//' | sort -uV | tail -1)
+    if [ -z "$alsa" ]; then
+      echo "no alsa-lib under $pkgs" >&2
+      exit 1
+    fi
+    fetch alsa-lib.tgz "$pkgs/$alsa"
+    sudo mkdir -p "$sysroot/usr/pkg"
+    echo "extracting alsa-lib.tgz into usr/pkg"
+    sudo tar xf alsa-lib.tgz -C "$sysroot/usr/pkg" include lib
     ;;
 
   freebsd)
@@ -151,6 +165,54 @@ case "$os" in
     base=https://download.freebsd.org/releases/$relpath/15.1-RELEASE
     fetch base.txz "$base/base.txz"
     extract base.txz
+    # java.desktop links libjsound against ALSA on FreeBSD, which comes from
+    # the audio/alsa-lib package under usr/local.  The package names carry a
+    # hash, so the path is read from the repository's index.  Member names
+    # in a package start at /.
+    # FreeBSD builds no ports packages for powerpc64 or powerpc64le; there
+    # the package for aarch64 supplies the headers, and the library is a stub
+    # that exports the same symbols, enough to link against.  Nothing built
+    # for those machines here is run.  Several symbols are exported under
+    # two versions, hence sort -u.
+    case "$arch" in
+      x86_64) pkgabi=amd64 ;;
+      *)      pkgabi=aarch64 ;;
+    esac
+    pkgs=https://pkg.freebsd.org/FreeBSD:15:$pkgabi/latest
+    fetch packagesite.pkg "$pkgs/packagesite.pkg"
+    alsa=$(bsdtar -xOf packagesite.pkg packagesite.yaml |
+        grep '"name":"alsa-lib"' |
+        grep -oE '"repopath":"[^"]*"' | cut -d'"' -f4)
+    if [ -z "$alsa" ]; then
+      echo "no alsa-lib in $pkgs" >&2
+      exit 1
+    fi
+    fetch alsa-lib.pkg "$pkgs/$alsa"
+    case "$arch" in
+      x86_64|aarch64)
+        echo "extracting alsa-lib.pkg"
+        sudo bsdtar -xf alsa-lib.pkg -C "$sysroot" \
+            /usr/local/include /usr/local/lib
+        ;;
+      *)
+        echo "extracting the headers of alsa-lib.pkg"
+        sudo bsdtar -xf alsa-lib.pkg -C "$sysroot" /usr/local/include
+        mkdir alsa-stub
+        bsdtar -xf alsa-lib.pkg -C alsa-stub /usr/local/lib/libasound.so.2.0.0
+        llvm-nm -D --defined-only alsa-stub/usr/local/lib/libasound.so.2.0.0 |
+            awk '$2 ~ /^[TW]$/ { print "void " $3 "(void) {}" }
+                 $2 ~ /^[DBRV]$/ { print "char " $3 "[1];" }' |
+            sed 's/@.*(void)/(void)/; s/@[^[]*\[/[/' | sort -u > alsa-stub/stub.c
+        sudo mkdir -p "$sysroot/usr/local/lib"
+        clang --target="$arch-unknown-freebsd15.1" -fuse-ld=lld -nostdlib \
+            -shared -fPIC -w -Wl,-soname,libasound.so.2 \
+            -o alsa-stub/libasound.so.2 alsa-stub/stub.c
+        sudo cp alsa-stub/libasound.so.2 "$sysroot/usr/local/lib/"
+        sudo ln -sf libasound.so.2 "$sysroot/usr/local/lib/libasound.so"
+        rm -rf alsa-stub
+        ;;
+    esac
+    rm -f packagesite.pkg alsa-lib.pkg
     ;;
 
   openbsd)
