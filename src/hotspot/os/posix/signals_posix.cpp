@@ -810,8 +810,11 @@ static bool check_signal_handler(int sig) {
   static os_sigaction_t os_sigaction = nullptr;
   if (os_sigaction == nullptr) {
     // only trust the default sigaction, in case it has been interposed
+    // NetBSD's <signal.h> binds sigaction to __sigaction_siginfo; the
+    // symbol still called "sigaction" in libc is the old ABI's entry point
+    // and answers with SIGSYS.
 #if defined(__NetBSD__)
-    os_sigaction = (os_sigaction_t)dlsym(RTLD_DEFAULT, "__sigaction14");
+    os_sigaction = (os_sigaction_t)dlsym(RTLD_DEFAULT, "__sigaction_siginfo");
 #else
     os_sigaction = (os_sigaction_t)dlsym(RTLD_DEFAULT, "sigaction");
 #endif
