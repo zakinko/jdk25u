@@ -53,6 +53,12 @@
 #if defined(__FreeBSD__) || defined(__OpenBSD__)
 #include <pthread_np.h>
 #endif
+#ifdef __NetBSD__
+#include <lwp.h>
+// NetBSD's stdlib.h declares alloca() as a function, and libc has none;
+// under -std=c11 clang does not take it as the builtin on its own.
+#define alloca(size) __builtin_alloca(size)
+#endif
 
 #define CLASS_PATH_OPT "-Djava.class.path="
 
@@ -66,7 +72,7 @@ static volatile int _rec_count = 0; // Number of allocations to hit stack guard 
 static volatile int _kp_rec_count = 0; // Kept record of rec_count, for retrying
 static int _peek_value = 0; // Used for accessing memory to cause SIGSEGV
 
-#if defined(__FreeBSD__) || defined(__OpenBSD__)
+#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
 #if defined(__FreeBSD__)
 int gettid(void) {
   return pthread_getthreadid_np();
@@ -74,6 +80,10 @@ int gettid(void) {
 #elif defined(__OpenBSD__)
 pid_t gettid() {
   return getthrid();
+}
+#elif defined(__NetBSD__)
+pid_t gettid() {
+  return _lwp_self();
 }
 #endif
 int is_main_thread(void) {
