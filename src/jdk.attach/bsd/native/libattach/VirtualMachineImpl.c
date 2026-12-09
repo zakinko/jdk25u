@@ -60,6 +60,13 @@
 #define KI_SIGCATCH    p_sigcatch
 #endif
 
+#if defined(__NetBSD__)
+// kinfo_proc2 carries the masks as ki_sigset_t, laid out as sigset_t.
+#define KI_SIGSET(s)   ((const sigset_t *)&(s))
+#else
+#define KI_SIGSET(s)   (&(s))
+#endif
+
 #define ROOT_UID 0
 
 /*
@@ -157,8 +164,8 @@ JNIEXPORT jboolean JNICALL Java_sun_tools_attach_VirtualMachineImpl_checkCatches
     */
 
     if (sysctl(mib, sizeof(mib) / sizeof(int), &kiproc, &kipsz, NULL, 0) == 0) {
-        const bool ignored = sigismember(&kiproc.KI_SIGIGNORE, SIGQUIT) != 0;
-        const bool caught  = sigismember(&kiproc.KI_SIGCATCH, SIGQUIT)  != 0;
+        const bool ignored = sigismember(KI_SIGSET(kiproc.KI_SIGIGNORE), SIGQUIT) != 0;
+        const bool caught  = sigismember(KI_SIGSET(kiproc.KI_SIGCATCH), SIGQUIT)  != 0;
 
         // note: obviously the masks could change between testing and signalling however this is not the
         // observed behavior of the current JVM implementation.
