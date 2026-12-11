@@ -255,6 +255,13 @@ ifeq ($(call isTargetOs, windows macosx)+$(ENABLE_HEADLESS_ONLY), false+false)
     LIBAWT_XAWT_EXTRA_HEADER_DIRS += libpipewire/include
   endif
 
+  # NetBSD has newlocale() but no uselocale().  pipewire's spa/utils/string.h
+  # calls the latter unless __LOCALE_C_ONLY says the C library has only the
+  # C locale, which is the escape it provides for such libraries.
+  ifeq ($(call isTargetOsEnv, bsd.netbsd), true)
+    LIBAWT_XAWT_CFLAGS += -D__LOCALE_C_ONLY
+  endif
+
   ifeq ($(call isTargetOs, linux), true)
     ifeq ($(DISABLE_XRENDER), true)
       LIBAWT_XAWT_CFLAGS += -DDISABLE_XRENDER_BY_DEFAULT=true
