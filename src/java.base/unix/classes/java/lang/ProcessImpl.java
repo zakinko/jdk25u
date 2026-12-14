@@ -329,6 +329,12 @@ final class ProcessImpl extends Process {
      * @throws IOException
      */
     void initStreams(int[] fds, boolean forceNullOutputStream) throws IOException {
+        // NetBSD's close() wakes a read blocked on the descriptor and
+        // fails it with EBADF, so defer the close there as on AIX
+        if (OperatingSystem.isBsd() && StaticProperty.osName().equals("NetBSD")) {
+            initDeferredCloseStreams(fds, forceNullOutputStream);
+            return;
+        }
         switch (OperatingSystem.current()) {
             case BSD:
             case LINUX:
@@ -369,45 +375,50 @@ final class ProcessImpl extends Process {
                 break;
 
             case AIX:
-                stdin = (fds[0] == -1) ?
-                        ProcessBuilder.NullOutputStream.INSTANCE :
-                        new ProcessPipeOutputStream(fds[0]);
-
-                stdout = (fds[1] == -1 || forceNullOutputStream) ?
-                         ProcessBuilder.NullInputStream.INSTANCE :
-                         new DeferredCloseProcessPipeInputStream(fds[1]);
-
-                stderr = (fds[2] == -1) ?
-                         ProcessBuilder.NullInputStream.INSTANCE :
-                         new DeferredCloseProcessPipeInputStream(fds[2]);
-
-                ProcessHandleImpl.completion(pid, true).handle((exitcode, throwable) -> {
-                    lock.lock();
-                    try {
-                        this.exitcode = (exitcode == null) ? -1 : exitcode.intValue();
-                        this.hasExited = true;
-                        condition.signalAll();
-                    } finally {
-                        lock.unlock();
-                    }
-
-                    if (stdout instanceof DeferredCloseProcessPipeInputStream)
-                        ((DeferredCloseProcessPipeInputStream) stdout).processExited();
-
-                    if (stderr instanceof DeferredCloseProcessPipeInputStream)
-                        ((DeferredCloseProcessPipeInputStream) stderr).processExited();
-
-                    if (stdin instanceof ProcessPipeOutputStream)
-                        ((ProcessPipeOutputStream) stdin).processExited();
-
-                    return null;
-                });
+                initDeferredCloseStreams(fds, forceNullOutputStream);
                 break;
 
             default:
                 throw new AssertionError("Unsupported platform: " +
                     OperatingSystem.current());
         }
+    }
+
+    private void initDeferredCloseStreams(int[] fds, boolean forceNullOutputStream)
+            throws IOException {
+        stdin = (fds[0] == -1) ?
+                ProcessBuilder.NullOutputStream.INSTANCE :
+                new ProcessPipeOutputStream(fds[0]);
+
+        stdout = (fds[1] == -1 || forceNullOutputStream) ?
+                 ProcessBuilder.NullInputStream.INSTANCE :
+                 new DeferredCloseProcessPipeInputStream(fds[1]);
+
+        stderr = (fds[2] == -1) ?
+                 ProcessBuilder.NullInputStream.INSTANCE :
+                 new DeferredCloseProcessPipeInputStream(fds[2]);
+
+        ProcessHandleImpl.completion(pid, true).handle((exitcode, throwable) -> {
+            lock.lock();
+            try {
+                this.exitcode = (exitcode == null) ? -1 : exitcode.intValue();
+                this.hasExited = true;
+                condition.signalAll();
+            } finally {
+                lock.unlock();
+            }
+
+            if (stdout instanceof DeferredCloseProcessPipeInputStream)
+                ((DeferredCloseProcessPipeInputStream) stdout).processExited();
+
+            if (stderr instanceof DeferredCloseProcessPipeInputStream)
+                ((DeferredCloseProcessPipeInputStream) stderr).processExited();
+
+            if (stdin instanceof ProcessPipeOutputStream)
+                ((ProcessPipeOutputStream) stdin).processExited();
+
+            return null;
+        });
     }
 
     public OutputStream getOutputStream() {
