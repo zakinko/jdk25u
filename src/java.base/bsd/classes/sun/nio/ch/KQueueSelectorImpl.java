@@ -246,7 +246,7 @@ class KQueueSelectorImpl extends SelectorImpl {
                 SelectionKeyImpl ski = fdToKey.get(fd);
                 if (ski != null) {
                     int rOps = 0;
-                    short filter = KQueue.getFilter(kevent);
+                    int filter = KQueue.getFilter(kevent);
                     if (filter == EVFILT_READ) {
                         rOps |= Net.POLLIN;
                     } else if (filter == EVFILT_WRITE) {

@@ -61,6 +61,24 @@ Java_sun_nio_ch_KQueue_flagsOffset(JNIEnv* env, jclass clazz)
 }
 
 JNIEXPORT jint JNICALL
+Java_sun_nio_ch_KQueue_filterSize(JNIEnv* env, jclass clazz)
+{
+    return sizeof(((struct kevent *)0)->filter);
+}
+
+JNIEXPORT jint JNICALL
+Java_sun_nio_ch_KQueue_evfiltRead(JNIEnv* env, jclass clazz)
+{
+    return EVFILT_READ;
+}
+
+JNIEXPORT jint JNICALL
+Java_sun_nio_ch_KQueue_evfiltWrite(JNIEnv* env, jclass clazz)
+{
+    return EVFILT_WRITE;
+}
+
+JNIEXPORT jint JNICALL
 Java_sun_nio_ch_KQueue_create(JNIEnv *env, jclass clazz) {
     int kqfd = kqueue();
     if (kqfd < 0) {

@@ -54,10 +54,12 @@ class KQueue {
     private static final int OFFSET_IDENT          = identOffset();
     private static final int OFFSET_FILTER         = filterOffset();
     private static final int OFFSET_FLAGS          = flagsOffset();
+    private static final int SIZEOF_FILTER         = filterSize();
 
-    // filters
-    static final int EVFILT_READ  = -1;
-    static final int EVFILT_WRITE = -2;
+    // filters: -1 and -2 in an int16_t on FreeBSD, OpenBSD and DragonFly,
+    // but 0 and 1 in a uint32_t on NetBSD, so take both from the headers
+    static final int EVFILT_READ  = evfiltRead();
+    static final int EVFILT_WRITE = evfiltWrite();
 
     // flags
     static final int EV_ADD     = 0x0001;
@@ -95,8 +97,9 @@ class KQueue {
         return (int) unsafe.getAddress(address + OFFSET_IDENT);
     }
 
-    static short getFilter(long address) {
-        return unsafe.getShort(address + OFFSET_FILTER);
+    static int getFilter(long address) {
+        return (SIZEOF_FILTER == 4) ? unsafe.getInt(address + OFFSET_FILTER)
+                                    : unsafe.getShort(address + OFFSET_FILTER);
     }
 
     static short getFlags(long address) {
@@ -112,6 +115,12 @@ class KQueue {
     private static native int filterOffset();
 
     private static native int flagsOffset();
+
+    private static native int filterSize();
+
+    private static native int evfiltRead();
+
+    private static native int evfiltWrite();
 
     static native int create() throws IOException;
 
