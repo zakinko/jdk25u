@@ -23,17 +23,16 @@
  *
  */
 
-#ifndef OS_CPU_BSD_PPC_VM_OS_BSD_PPC_INLINE_HPP
-#define OS_CPU_BSD_PPC_VM_OS_BSD_PPC_INLINE_HPP
+#ifndef OS_CPU_BSD_PPC_OS_BSD_PPC_INLINE_HPP
+#define OS_CPU_BSD_PPC_OS_BSD_PPC_INLINE_HPP
 
 #include "os_bsd.hpp"
 
 #if !defined(ABI_ELFv2)
-  // ppc (not ppcle) has function descriptors
-#define HAVE_FUNCTION_DESCRIPTORS 1
-inline void* os::resolve_function_descriptor(void* p) {
-  return os::Bsd::resolve_function_descriptor(p);
-}
+// ELFv1 reaches a function through a descriptor, and os::Bsd has no
+// reader for one.  Every BSD that runs on 64-bit PowerPC uses ELFv2, so
+// say where the gap is rather than leave a call to something absent.
+#error The BSD PowerPC port is ELFv2 only
 #endif
 
-#endif // OS_CPU_BSD_PPC_VM_OS_BSD_PPC_INLINE_HPP
+#endif // OS_CPU_BSD_PPC_OS_BSD_PPC_INLINE_HPP

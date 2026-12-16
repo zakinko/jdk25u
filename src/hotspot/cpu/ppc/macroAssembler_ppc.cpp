@@ -50,6 +50,9 @@
 #include "runtime/vm_version.hpp"
 #include "utilities/macros.hpp"
 #include "utilities/powerOfTwo.hpp"
+#ifdef _BSDONLY_SOURCE
+#include "ucontext_bsd_ppc.hpp"
+#endif
 
 #ifdef PRODUCT
 #define BLOCK_COMMENT(str) // nothing
@@ -1487,7 +1490,7 @@ bool MacroAssembler::is_load_from_polling_page(int instruction, void* ucontext,
 #if defined(LINUX)
   address addr = (address)uc->uc_mcontext.regs->gpr[ra] + (ssize_t)ds;
 #elif defined(_ALLBSD_SOURCE)
-  address addr = (address)uc->uc_mcontext.mc_gpr[ra] + (ssize_t)ds;
+  address addr = (address)uc->context_gpr(ra) + (ssize_t)ds;
 #endif
   if (polling_address_ptr != nullptr) {
     *polling_address_ptr = addr;
@@ -1554,7 +1557,7 @@ address MacroAssembler::get_stack_bang_address(int instruction, void *ucontext) 
 #if defined(LINUX)
     return ds+(address)uc->uc_mcontext.regs->gpr[ra];
 #elif defined(_ALLBSD_SOURCE)
-    return ds+(address)uc->uc_mcontext.mc_gpr[ra];
+    return ds+(address)uc->context_gpr(ra);
 #endif
   } else if (is_stdux(instruction) && rs == 1) {
     int rb = inv_rb_field(instruction);
@@ -1562,8 +1565,8 @@ address MacroAssembler::get_stack_bang_address(int instruction, void *ucontext) 
     address sp = (address)uc->uc_mcontext.regs->gpr[1];
     long rb_val = (long)uc->uc_mcontext.regs->gpr[rb];
 #elif defined(_ALLBSD_SOURCE)
-    address sp = (address)uc->uc_mcontext.mc_gpr[1];
-    long rb_val = (long)uc->uc_mcontext.mc_gpr[rb];
+    address sp = (address)uc->context_gpr(1);
+    long rb_val = (long)uc->context_gpr(rb);
 #endif
     return ra != 1 || rb_val >= 0 ? nullptr         // not a stack bang
                                   : sp + rb_val; // banged address
