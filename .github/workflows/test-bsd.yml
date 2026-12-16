@@ -194,8 +194,22 @@ jobs:
           rm qemu-aarch64.tar.gz
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libpixman-1-0 libslirp0
-          printf '#!/bin/sh\nexec /opt/qemu/bin/qemu-system-aarch64 "$@"\n' |
-            sudo tee /usr/local/bin/qemu-system-aarch64 > /dev/null
+          # anyvm runs the guests on -cpu max, whose SVE goes up to 2048
+          # bits.  FreeBSD runs every thread at the largest length, so the
+          # VM took 256-byte vectors, a size no shipping core has, and the
+          # vector intrinsics and C2's SuperWord tests failed there while
+          # they pass with NEON.  Cap SVE at 256 bits, as on Neoverse V1.
+          cat <<'EOF' | sudo tee /usr/local/bin/qemu-system-aarch64 > /dev/null
+          #!/bin/sh
+          for a; do
+            shift
+            case $a in
+            max) set -- "$@" max,sve-max-vq=2 ;;
+            *) set -- "$@" "$a" ;;
+            esac
+          done
+          exec /opt/qemu/bin/qemu-system-aarch64 "$@"
+          EOF
           sudo chmod 755 /usr/local/bin/qemu-system-aarch64
           qemu-system-aarch64 --version
 
