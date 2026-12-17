@@ -473,6 +473,14 @@ void os_getCmdlineAndUserInfo(JNIEnv *env, jobject jinfo, pid_t pid) {
 #endif
         size = (size_t) maxargs;
         if (sysctl(mib, 4, args, &size, NULL, 0) == -1) {
+#ifdef __NetBSD__
+            // NetBSD answers EBUSY while the process is in execve(), which
+            // holds p_reflock for writing; a child just started is often
+            // still there, in the exec from jspawnhelper to the command.
+            if (errno == EBUSY) {
+                break;
+            }
+#endif
             if (errno != EINVAL && errno != ESRCH && errno != EPERM && errno != ENOENT) {
                 JNU_ThrowByNameWithLastError(env,
                     "java/lang/RuntimeException", "sysctl failed");
