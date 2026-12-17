@@ -496,6 +496,15 @@ void VM_Version::get_os_cpu_info() {
   unsigned long auxv2 = 0;
   elf_aux_info(AT_HWCAP, &auxv, sizeof(auxv));
   elf_aux_info(AT_HWCAP2, &auxv2, sizeof(auxv2));
+#ifdef __FreeBSD__
+  // FreeBSD (15.1 and main) decides whether to save a preempted thread's
+  // SVE registers from the ESR in its trapframe (vfp_save_state_common),
+  // and skips them after an SVC.  An IRQ does not write ESR_EL1, so a
+  // thread interrupted in user mode after a system call keeps only the
+  // low 128 bits of its Z registers, and vectors C2 holds across a
+  // safepoint poll come back wrong (TestRegisterRestoring).  Use NEON.
+  auxv &= ~(unsigned long)HWCAP_SVE;
+#endif
 
   static_assert(CPU_FP      == HWCAP_FP,      "Flag CPU_FP must follow HWCAP");
   static_assert(CPU_ASIMD   == HWCAP_ASIMD,   "Flag CPU_ASIMD must follow HWCAP");
