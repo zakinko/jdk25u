@@ -477,7 +477,10 @@ void os_getCmdlineAndUserInfo(JNIEnv *env, jobject jinfo, pid_t pid) {
             // NetBSD answers EBUSY while the process is in execve(), which
             // holds p_reflock for writing; a child just started is often
             // still there, in the exec from jspawnhelper to the command.
-            if (errno == EBUSY) {
+            // It answers EFAULT while the process is in exit1(), from
+            // proc_vmspace_getref() once PS_WEXIT is set, before the
+            // process is a zombie and the answer becomes EINVAL.
+            if (errno == EBUSY || errno == EFAULT) {
                 break;
             }
 #endif
